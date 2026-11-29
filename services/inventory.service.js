@@ -1,5 +1,5 @@
-// Acceso a datos de Inventory para el panel (F10), compartido por los
-// controllers web igual que product.service.js (sección 4.4).
+// Acceso a datos de Inventory compartido por la API (/api/inventory) y el panel
+// (F10), igual que product.service.js (sección 4.4).
 const { Inventory, ProductVariant, Product } = require('../models/sql');
 
 const include = [{
@@ -20,4 +20,27 @@ async function adjust(variantId, { stock, reserved }) {
   return inventory.update({ stock, reserved });
 }
 
-module.exports = { listAll, adjust };
+function getById(id) {
+  return Inventory.findByPk(id, { include });
+}
+
+function findRecord(id) {
+  return Inventory.findByPk(id);
+}
+
+function createRecord(fields) {
+  return Inventory.create(fields);
+}
+
+function applyChanges(record, fields) {
+  return record.update(fields);
+}
+
+async function deleteRecord(id) {
+  const record = await Inventory.findByPk(id);
+  if (!record) return null;
+  await record.destroy();
+  return record;
+}
+
+module.exports = { listAll, adjust, getById, findRecord, createRecord, applyChanges, deleteRecord };

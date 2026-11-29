@@ -59,6 +59,16 @@ function getById(id) {
   return Product.findByPk(id);
 }
 
+// API (GET /api/products y /api/products/:id): todos los productos, activos o no,
+// con sus variantes y el inventario de cada una.
+function listWithVariants() {
+  return Product.findAll({ include: VARIANT_INVENTORY_INCLUDE, order: [['id', 'ASC']] });
+}
+
+function getByIdWithVariants(id) {
+  return Product.findByPk(id, { include: VARIANT_INVENTORY_INCLUDE });
+}
+
 function createProduct(fields) {
   return Product.create(fields);
 }
@@ -66,6 +76,12 @@ function createProduct(fields) {
 async function updateProduct(id, fields) {
   const product = await Product.findByPk(id);
   if (!product) return null;
+  return product.update(fields);
+}
+
+// Para quien ya cargó el producto con getById (la API responde 404 antes de
+// revisar si el body trae campos válidos)
+function applyChanges(product, fields) {
   return product.update(fields);
 }
 
@@ -86,5 +102,6 @@ async function deleteProduct(id) {
 
 module.exports = {
   CATEGORY_LABELS, listActive, listFeatured, getActiveById,
-  listAdmin, getById, createProduct, updateProduct, setActive, deleteProduct, listAllForSelect
+  listAdmin, getById, createProduct, updateProduct, setActive, deleteProduct, listAllForSelect,
+  listWithVariants, getByIdWithVariants, applyChanges
 };
