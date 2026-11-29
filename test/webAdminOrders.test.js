@@ -148,3 +148,18 @@ describe('F11: detalle y cambio de estado', () => {
     expect(res.text).not.toContain('salt_key');
   });
 });
+
+describe('F11: idioma', () => {
+  it('el listado de pedidos y sus estados se muestran en español y en inglés', async () => {
+    orderService.listOrders.mockResolvedValue([fakeOrder()]);
+    const agent = await loginAgent('admin');
+    const es = await agent.get('/admin/orders').set('Accept-Language', 'es');
+    const en = await agent.get('/admin/orders?lang=en');
+
+    expect(es.statusCode).toBe(200);
+    expect(en.statusCode).toBe(200);
+    expect(es.text).toContain('Pendiente');
+    expect(en.text).toContain('Pending');
+    expect(en.text).toContain('<html lang="en">');
+  });
+});

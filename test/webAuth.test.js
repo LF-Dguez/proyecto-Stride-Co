@@ -205,3 +205,30 @@ describe('F1: ruta protegida (/admin) y cierre de sesión', () => {
     expect(res.statusCode).toBe(403);
   });
 });
+
+describe('F7: dashboard', () => {
+  it('muestra los indicadores que calcula el servidor, en español y en inglés', async () => {
+    const { Product, ProductVariant, Inventory } = require('../models/sql');
+    const { Order } = require('../models/mongo');
+    Product.count.mockResolvedValue(12);
+    ProductVariant.count.mockResolvedValue(34);
+    Inventory.sum.mockResolvedValue(560);
+    Order.countDocuments.mockResolvedValue(7);
+
+    const admin = await seedUser('admin');
+    User.findOne.mockResolvedValue(admin);
+    User.findByPk.mockResolvedValue(admin);
+    const agent = request.agent(app);
+    await agent.post('/login').send({ email: admin.email, password: 'Secret123' });
+
+    const es = await agent.get('/admin').set('Accept-Language', 'es');
+    const en = await agent.get('/admin?lang=en');
+
+    expect(es.statusCode).toBe(200);
+    expect(es.headers['content-type']).toMatch(/text\/html/);
+    expect(es.text).toContain('Productos activos');
+    expect(en.text).toContain('Active products');
+    for (const value of ['12', '34', '560', '7']) expect(es.text).toContain(`>${value}<`);
+    expect(es.text).not.toMatch(/password_hash|salt_key/);
+  });
+});

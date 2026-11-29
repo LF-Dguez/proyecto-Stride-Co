@@ -130,3 +130,18 @@ describe('F9: crear y editar variante', () => {
     expect(variant.update).toHaveBeenCalledWith(expect.objectContaining({ size: '28' }));
   });
 });
+
+describe('F9: idioma', () => {
+  it('el listado de variantes se muestra en español y en inglés', async () => {
+    ProductVariant.findAll.mockResolvedValue([fakeVariant()]);
+    const agent = await loginAgent('admin');
+    const es = await agent.get('/admin/variants').set('Accept-Language', 'es');
+    const en = await agent.get('/admin/variants?lang=en');
+
+    expect(es.statusCode).toBe(200);
+    expect(en.statusCode).toBe(200);
+    expect(es.text).toContain('Variantes');
+    expect(en.text).toContain('Variants');
+    expect(en.text).toContain('SKU-RUN-NEG-27');
+  });
+});

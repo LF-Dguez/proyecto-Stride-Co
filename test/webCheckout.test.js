@@ -151,3 +151,21 @@ describe('F5: validación y creación del pedido', () => {
     expect(res.text).not.toContain('salt_key');
   });
 });
+
+describe('F5: idioma', () => {
+  it('el resumen del checkout se muestra en español y en inglés, con el precio en MXN', async () => {
+    ProductVariant.findAll.mockResolvedValue([fakeVariant()]);
+    const agent = await loginAgent('user');
+    await agent.post('/cart/items').send({ variantId: '1', quantity: '1' });
+
+    const es = await agent.get('/checkout').set('Accept-Language', 'es');
+    const en = await agent.get('/checkout?lang=en');
+
+    expect(es.statusCode).toBe(200);
+    expect(en.statusCode).toBe(200);
+    expect(es.text).toContain('<html lang="es">');
+    expect(en.text).toContain('<html lang="en">');
+    expect(en.text).toContain('Checkout');
+    expect(en.text).toContain('Tenis Runner Pro');
+  });
+});
