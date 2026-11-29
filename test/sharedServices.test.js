@@ -21,4 +21,15 @@ describe('Controllers de la API y vistas SSR comparten servicios', () => {
     expect(webSource).toContain(`services/${service}`);
   });
 
+  it.each(['admin', 'auth', 'store'])('controllers/web/%s.js no consulta los modelos directamente', (file) => {
+    const source = fs.readFileSync(path.join(__dirname, '..', 'controllers', 'web', `${file}.js`), 'utf8');
+    expect(source).not.toMatch(/require\(['"]\.\.\/\.\.\/models/);
+  });
+
+  it('el login de la API y el de las vistas (F1) usan el mismo servicio de credenciales', () => {
+    for (const area of ['api', 'web']) {
+      const source = fs.readFileSync(path.join(__dirname, '..', 'controllers', area, 'auth.js'), 'utf8');
+      expect(source).toContain("require('../../services/auth.service')");
+    }
+  });
 });

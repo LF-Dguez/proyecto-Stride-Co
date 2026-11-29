@@ -1,5 +1,4 @@
-const { User } = require('../../models/sql');
-const { verifyPassword } = require('../../services/password');
+const { verifyCredentials } = require('../../services/auth.service');
 const { signToken } = require('../../services/token');
 
 // Solo se acepta una ruta interna como destino tras el login ("/algo"); nunca
@@ -33,8 +32,8 @@ exports.login = async (req, res, next) => {
       return renderForm(req, res, 400, { next: nextUrl, email: typeof email === 'string' ? email : '', error: req.__('auth.missingFields') });
     }
 
-    const user = await User.findOne({ where: { email } });
-    if (!user || !user.active || !(await verifyPassword(password, user.password_hash))) {
+    const user = await verifyCredentials(email, password);
+    if (!user) {
       return renderForm(req, res, 400, { next: nextUrl, email, error: req.__('auth.invalidCredentials') });
     }
 
@@ -42,7 +41,8 @@ exports.login = async (req, res, next) => {
     res.cookie('access_token', token, {
       httpOnly: true,
       sameSite: 'lax',
-      secure: process.env.NODE_ENV === 'production'
+      // app.get('env') es NODE_ENV leído por Express (sin process.env en el código)
+      secure: req.app.get('env') === 'production'
     });
     res.redirect(nextUrl);
   } catch (err) {

@@ -1,6 +1,5 @@
 const createError = require('http-errors');
-const { User } = require('../../models/sql');
-const { verifyPassword } = require('../../services/password');
+const { verifyCredentials } = require('../../services/auth.service');
 const { signToken } = require('../../services/token');
 
 // Mismo mensaje genérico en todos los casos de fallo: email inexistente, usuario
@@ -15,10 +14,8 @@ exports.login = async (req, res, next) => {
       return next(createError(400, req.__('auth.missingFields')));
     }
 
-    const user = await User.findOne({ where: { email } });
-    if (!user || !user.active || !(await verifyPassword(password, user.password_hash))) {
-      return next(createError(401, req.__('auth.invalidCredentials')));
-    }
+    const user = await verifyCredentials(email, password);
+    if (!user) return next(createError(401, req.__('auth.invalidCredentials')));
 
     // El payload del JWT solo lleva sub (ver services/token.js); user se serializa
     // con User.prototype.toJSON(), que ya oculta password_hash y salt_key.
