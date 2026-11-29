@@ -1,6 +1,4 @@
 const createError = require('http-errors');
-const { Product, ProductVariant, Inventory } = require('../../models/sql');
-const { Order } = require('../../models/mongo');
 const productService = require('../../services/product.service');
 const orderService = require('../../services/order.service');
 const variantService = require('../../services/variant.service');
@@ -8,6 +6,7 @@ const inventoryService = require('../../services/inventory.service');
 const customerService = require('../../services/customer.service');
 const userService = require('../../services/user.service');
 const roleService = require('../../services/role.service');
+const dashboardService = require('../../services/dashboard.service');
 const { formatPrice, formatDate } = require('../../utils/format');
 const { toHttpError } = require('../../utils/sequelizeHelpers');
 
@@ -15,11 +14,8 @@ const { toHttpError } = require('../../utils/sequelizeHelpers');
 
 exports.dashboard = async (req, res, next) => {
   try {
-    const [productCount, variantCount, stockUnits, orderCount, recentOrders] = await Promise.all([
-      Product.count({ where: { active: true } }),
-      ProductVariant.count(),
-      Inventory.sum('stock'),
-      Order.countDocuments(),
+    const [stats, recentOrders] = await Promise.all([
+      dashboardService.getStats(),
       orderService.listRecent(5)
     ]);
 
@@ -27,12 +23,7 @@ exports.dashboard = async (req, res, next) => {
       title: req.__('admin.nav.dashboard'),
       activeNav: 'dashboard',
       user: req.user,
-      stats: {
-        productCount,
-        variantCount,
-        stockUnits: stockUnits || 0,
-        orderCount
-      },
+      stats,
       recentOrders: recentOrders.map((order) => ({
         id: order._id.toString(),
         email: order.customerId && order.customerId.email,
