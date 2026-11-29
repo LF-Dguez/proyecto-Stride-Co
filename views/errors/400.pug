@@ -1,0 +1,10 @@
+extends ../layouts/store
+
+block content
+  .container.py-5.text-center
+    .store-panel.mx-auto(style='max-width:560px')
+      i.bi.bi-exclamation-circle.display-4.text-secondary
+      h1.fw-bold.display-4.mb-0 400
+      h2.fw-bold.mt-2= __('webErrors.400.title')
+      p.text-secondary= __('webErrors.400.message')
+      a.btn.btn-dark(href='/')= __('webErrors.backHome')

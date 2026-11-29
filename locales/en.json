@@ -136,6 +136,9 @@
     },
 
     "admin": {
+        "meta": {
+            "description": "Stride-Co admin panel"
+        },
         "nav": {
             "dashboard": "Dashboard",
             "products": "Products",
@@ -360,6 +363,10 @@
     },
 
     "webErrors": {
+        "400": {
+            "title": "Bad request",
+            "message": "The address or the submitted data is not valid."
+        },
         "404": {
             "title": "Page not found",
             "message": "The page you're looking for doesn't exist or was moved."
