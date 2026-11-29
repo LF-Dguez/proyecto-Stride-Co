@@ -415,7 +415,8 @@
         "updated": "Permiso con ID %s actualizado exitosamente",
         "deleted": "Permiso con ID %s eliminado exitosamente",
         "notFound": "Permiso no encontrado",
-        "keyRequired": "key es obligatoria"
+        "keyRequired": "key es obligatoria",
+        "invalidKey": "La key debe seguir el formato recurso:acción:alcance (por ejemplo, orders:read:own)"
     },
 
     "products": {

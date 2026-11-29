@@ -27,7 +27,8 @@ function pickFields(body, allowed) {
 function toHttpError(err, req) {
   switch (err.name) {
     case 'SequelizeValidationError':
-      return createError(400, err.errors?.[0]?.message || t(req, 'common.invalidData', 'Datos inválidos'));
+      // El texto de Sequelize viene en inglés y sin traducir: se responde el mensaje genérico traducido
+      return createError(400, t(req, 'common.invalidData', 'Datos inválidos'));
     case 'SequelizeUniqueConstraintError':
       return createError(400, t(req, 'common.duplicateRecord', 'El registro ya existe'));
     case 'SequelizeForeignKeyConstraintError': {

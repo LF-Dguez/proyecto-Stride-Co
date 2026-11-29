@@ -31,11 +31,14 @@ app.set('views', path.join(__dirname, 'views'));
 app.set('view engine', 'pug');
 
 app.use(logger('dev'));
+app.use(cookieParser());
+// i18n va antes de los parsers del body (y después de cookie-parser, que lee la
+// cookie de idioma): si express.json() rechaza un JSON mal formado, el manejador
+// de errores ya puede traducir la respuesta con req.__()
+app.use(i18n.middleware);
 app.use(express.json());
 app.use(express.urlencoded({ extended: false }));
-app.use(cookieParser());
 app.use(express.static(path.join(__dirname, 'public')));
-app.use(i18n.middleware);
 app.use(flash);
 
 
@@ -85,6 +88,8 @@ app.use((err, req, res, next) => {
     // Solo los errores de express-jwt traen code (credentials_required, invalid_token…);
     // un 401 propio, como el del login, conserva su mensaje.
     else if (err.name === 'UnauthorizedError' && err.code) message = req.__('common.unauthenticated');
+    // Un body con JSON mal formado: express.json() lo reporta en inglés con el detalle del parser
+    else if (err.type === 'entity.parse.failed') message = req.__('common.invalidData');
     // Mismo formato que las respuestas correctas: { message, data }
     return res.status(status).json({ message, data: null });
   }

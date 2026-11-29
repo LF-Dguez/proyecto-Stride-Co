@@ -29,7 +29,7 @@ function handleError(err, req, next) {
     return next(createError(400, req.__('users.emailTaken')));
   }
   if (err.name === 'SequelizeValidationError') {
-    return next(createError(400, err.errors?.[0]?.message || req.__('common.invalidData')));
+    return next(createError(400, req.__('common.invalidData')));
   }
   return next(err);
 }

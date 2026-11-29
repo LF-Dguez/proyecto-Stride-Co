@@ -21,7 +21,8 @@ describe('toHttpError (errores de PostgreSQL)', () => {
     const err = sequelizeError('SequelizeValidationError', { errors: [{ message: 'name es obligatorio' }] });
     const http = toHttpError(err);
     expect(http.status).toBe(400);
-    expect(http.message).toBe('name es obligatorio');
+    // El texto de Sequelize (en inglés y sin traducir) no se expone: se usa el mensaje genérico
+    expect(http.message).toBe('Datos inválidos');
   });
 
   it('error de base de datos (dato mal formado) -> 400', () => {

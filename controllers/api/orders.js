@@ -6,7 +6,7 @@ const { orderListFilter } = require('../../services/ownership');
 // a errores HTTP en vez de dejarlos caer como 500.
 function toHttpError(err, req) {
   if (err.name === 'CastError') return createError(400, req.__('orders.invalidId'));
-  if (err.name === 'ValidationError') return createError(400, err.message);
+  if (err.name === 'ValidationError') return createError(400, req.__('common.invalidData'));
   return err;
 }
 

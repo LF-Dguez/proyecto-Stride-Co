@@ -104,6 +104,18 @@ describe('POST /api/customers', () => {
     expect(response.body.data.email).toBe(nuevoCliente.email);
   });
 
+  it('datos que no pasan el schema responden 400 con el mensaje traducido, sin el texto de Mongoose', async () => {
+    const mongoose = require('mongoose');
+    jest.spyOn(Customer, 'create').mockRejectedValue(new mongoose.Error.ValidationError());
+
+    const es = await request(protectedApp).post('/api/customers').set(users.sales).send({ email: 'sin-arroba' });
+    const en = await request(protectedApp).post('/api/customers').set(users.sales).set('Accept-Language', 'en').send({ email: 'sin-arroba' });
+
+    expect(es.statusCode).toBe(400);
+    expect(es.body).toEqual({ message: 'Datos inválidos', data: null });
+    expect(en.body).toEqual({ message: 'Invalid data', data: null });
+  });
+
   it('create:any: user no puede crear clientes', async () => {
     const response = await request(protectedApp).post('/api/customers').set(users.user).send({});
     expect(response.statusCode).toBe(403);
