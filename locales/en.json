@@ -242,7 +242,9 @@
                 "available": "Available"
             },
             "errors": {
-                "invalidNumbers": "Stock and reserved must be whole numbers greater than or equal to 0",
+                "stockInvalid": "Stock must be a whole number greater than or equal to 0",
+                "reservedInvalid": "Reserved must be a whole number greater than or equal to 0",
+                "summary": "Inventory was not saved: check the highlighted fields.",
                 "reservedExceedsStock": "Reserved cannot be greater than stock"
             }
         },

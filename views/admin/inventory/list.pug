@@ -2,6 +2,8 @@ extends ../../layouts/admin
 include ../../mixins/table
 
 block content
+  if hasErrors
+    .alert.alert-danger(role='alert')= __('admin.inventory.errors.summary')
   .store-panel.reveal.d1
     +table([__('admin.inventory.col.sku'), __('admin.inventory.col.product'), __('admin.inventory.col.variant'), __('admin.inventory.col.stock'), __('admin.inventory.col.reserved'), __('admin.inventory.col.available'), ''])
       if rows.length
@@ -13,9 +15,13 @@ block content
             if can('inventory', 'update', 'any')
               td
                 form.d-flex.gap-2.align-items-center(method='post', action=`/admin/inventory/${row.variantId}`, id=`inv-${row.variantId}`)
-                  input.form-control.form-control-sm(style='width:90px', type='number', min='0', name='stock', value=row.stock, form=`inv-${row.variantId}`)
+                  input.form-control.form-control-sm(class=row.errors.stock && 'is-invalid', style='width:90px', type='number', min='0', name='stock', value=row.stock, form=`inv-${row.variantId}`, aria-label=__('admin.inventory.col.stock'))
+                if row.errors.stock
+                  .field-error= row.errors.stock
               td
-                input.form-control.form-control-sm(style='width:90px', type='number', min='0', name='reserved', value=row.reserved, form=`inv-${row.variantId}`)
+                input.form-control.form-control-sm(class=row.errors.reserved && 'is-invalid', style='width:90px', type='number', min='0', name='reserved', value=row.reserved, form=`inv-${row.variantId}`, aria-label=__('admin.inventory.col.reserved'))
+                if row.errors.reserved
+                  .field-error= row.errors.reserved
               td= row.available
               td
                 button.btn.btn-sm.btn-lime(type='submit', form=`inv-${row.variantId}`)= __('admin.inventory.save')

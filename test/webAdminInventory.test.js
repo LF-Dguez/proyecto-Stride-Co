@@ -84,22 +84,69 @@ describe('F10: ajustar existencias y reservadas', () => {
     expect(row.update).toHaveBeenCalledWith({ stock: 20, reserved: 5 });
   });
 
-  it('reserved mayor que stock no se aplica (regla de negocio del servidor)', async () => {
+  it('reserved mayor que stock responde 400 con el error junto al campo y los valores capturados', async () => {
     const row = fakeInventoryRow();
     Inventory.findOne.mockResolvedValue(row);
+    Inventory.findAll.mockResolvedValue([fakeInventoryRow()]);
     const agent = await loginAgent('admin');
     const res = await agent.post('/admin/inventory/1').send({ stock: '5', reserved: '10' });
-    expect(res.statusCode).toBe(302);
+
+    expect(res.statusCode).toBe(400);
+    expect(res.headers['content-type']).toMatch(/text\/html/);
+    expect(row.update).not.toHaveBeenCalled();
+    expect(res.text).toContain('Lo reservado no puede ser mayor que las existencias');
+    // La fila conserva lo que se escribió, no lo que hay en la base (10 / 2)
+    expect(res.text).toContain('name="stock" value="5"');
+    expect(res.text).toContain('name="reserved" value="10"');
+  });
+
+  it('números negativos o no numéricos responden 400 con un error por campo', async () => {
+    const row = fakeInventoryRow();
+    Inventory.findOne.mockResolvedValue(row);
+    Inventory.findAll.mockResolvedValue([fakeInventoryRow()]);
+    const agent = await loginAgent('admin');
+    const res = await agent.post('/admin/inventory/1').send({ stock: '-1', reserved: 'abc' });
+
+    expect(res.statusCode).toBe(400);
+    expect(row.update).not.toHaveBeenCalled();
+    expect(res.text).toContain('Las existencias deben ser un número entero mayor o igual a 0');
+    expect(res.text).toContain('Lo reservado debe ser un número entero mayor o igual a 0');
+    expect(res.text).toContain('name="stock" value="-1"');
+  });
+
+  it('los errores de validación salen en inglés con Accept-Language: en', async () => {
+    Inventory.findOne.mockResolvedValue(fakeInventoryRow());
+    Inventory.findAll.mockResolvedValue([fakeInventoryRow()]);
+    const agent = await loginAgent('admin');
+    const res = await agent.post('/admin/inventory/1').set('Accept-Language', 'en').send({ stock: '5', reserved: '10' });
+
+    expect(res.statusCode).toBe(400);
+    expect(res.text).toContain('Inventory was not saved');
+  });
+
+  it('un stock vacío no se toma como 0', async () => {
+    const row = fakeInventoryRow();
+    Inventory.findOne.mockResolvedValue(row);
+    Inventory.findAll.mockResolvedValue([fakeInventoryRow()]);
+    const agent = await loginAgent('admin');
+    const res = await agent.post('/admin/inventory/1').send({ stock: '', reserved: '0' });
+
+    expect(res.statusCode).toBe(400);
     expect(row.update).not.toHaveBeenCalled();
   });
 
-  it('números negativos o no numéricos no se aplican', async () => {
-    const row = fakeInventoryRow();
-    Inventory.findOne.mockResolvedValue(row);
+  it('después de guardar (PRG) el listado muestra la confirmación una sola vez', async () => {
+    Inventory.findOne.mockResolvedValue(fakeInventoryRow());
+    Inventory.findAll.mockResolvedValue([fakeInventoryRow()]);
     const agent = await loginAgent('admin');
-    const res = await agent.post('/admin/inventory/1').send({ stock: '-1', reserved: 'abc' });
-    expect(res.statusCode).toBe(302);
-    expect(row.update).not.toHaveBeenCalled();
+    const post = await agent.post('/admin/inventory/1').send({ stock: '20', reserved: '5' });
+    expect(post.statusCode).toBe(302);
+    expect(post.headers.location).toBe('/admin/inventory');
+
+    const first = await agent.get('/admin/inventory');
+    expect(first.text).toContain('Inventario actualizado');
+    const second = await agent.get('/admin/inventory');
+    expect(second.text).not.toContain('Inventario actualizado');
   });
 
   it('id de variante inexistente responde 404', async () => {
