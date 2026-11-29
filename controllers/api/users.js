@@ -29,7 +29,7 @@ function handleError(err, req, next) {
     return next(createError(400, req.__('users.emailTaken')));
   }
   if (err.name === 'SequelizeValidationError') {
-    return next(createError(400, err.errors?.[0]?.message || req.__('common.invalidData')));
+    return next(createError(400, req.__('common.invalidData')));
   }
   return next(err);
 }
@@ -107,7 +107,7 @@ exports.delete = async (req, res, next) => {
     if (!user) throw createError(404, req.__('users.notFound'));
 
     await user.destroy();
-    res.status(200).json({ message: req.__('users.deleted', String(id)) });
+    res.status(200).json({ message: req.__('users.deleted', String(id)), data: null });
   } catch (err) {
     handleError(err, req, next);
   }

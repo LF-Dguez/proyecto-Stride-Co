@@ -59,7 +59,7 @@ exports.delete = async (req, res, next) => {
     const id = parseId(req.params.id, req);
     const variant = await variantService.deleteVariant(id);
     if (!variant) throw createError(404, req.__('variants.notFound'));
-    res.status(200).json({ message: req.__('variants.deleted', String(id)) });
+    res.status(200).json({ message: req.__('variants.deleted', String(id)), data: null });
   } catch (err) {
     next(toHttpError(err, req));
   }

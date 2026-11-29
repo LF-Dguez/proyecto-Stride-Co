@@ -415,7 +415,8 @@
         "updated": "Permission with ID %s updated successfully",
         "deleted": "Permission with ID %s deleted successfully",
         "notFound": "Permission not found",
-        "keyRequired": "key is required"
+        "keyRequired": "key is required",
+        "invalidKey": "The key must follow the resource:action:possession format (for example, orders:read:own)"
     },
 
     "products": {

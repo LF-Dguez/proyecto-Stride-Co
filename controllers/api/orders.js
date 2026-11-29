@@ -6,7 +6,7 @@ const { orderListFilter } = require('../../services/ownership');
 // a errores HTTP en vez de dejarlos caer como 500.
 function toHttpError(err, req) {
   if (err.name === 'CastError') return createError(400, req.__('orders.invalidId'));
-  if (err.name === 'ValidationError') return createError(400, err.message);
+  if (err.name === 'ValidationError') return createError(400, req.__('common.invalidData'));
   return err;
 }
 
@@ -69,7 +69,7 @@ exports.delete = async (req, res, next) => {
   try {
     const order = await Order.findByIdAndDelete(req.params.id).lean();
     if (!order) return next(createError(404, req.__('orders.notFound')));
-    res.status(200).json({ message: req.__('orders.deleted', req.params.id) });
+    res.status(200).json({ message: req.__('orders.deleted', req.params.id), data: null });
   } catch (err) {
     next(toHttpError(err, req));
   }

@@ -7,12 +7,12 @@ const EDITABLE_FIELDS = ['key', 'description'];
 
 // La key debe seguir recurso:accion:alcance (ej. orders:read:own); si no, la
 // librería RBAC no podría cargarla, así que se rechaza con 400 antes de guardarla.
-function validateKey(fields) {
+function validateKey(fields, req) {
   if (fields.key === undefined) return;
   try {
     rbac.parsePermissionKey(fields.key);
-  } catch (err) {
-    throw createError(400, err.message);
+  } catch {
+    throw createError(400, req.__('permissions.invalidKey'));
   }
 }
 
@@ -40,7 +40,7 @@ exports.create = async (req, res, next) => {
   try {
     const fields = pickFields(req.body, EDITABLE_FIELDS);
     if (fields.key === undefined) throw createError(400, req.__('permissions.keyRequired'));
-    validateKey(fields);
+    validateKey(fields, req);
 
     const permission = await Permission.create(fields);
     res.status(201).json({ message: req.__('permissions.created'), data: permission });
@@ -57,7 +57,7 @@ exports.update = async (req, res, next) => {
 
     const changes = pickFields(req.body, EDITABLE_FIELDS);
     if (Object.keys(changes).length === 0) throw createError(400, req.__('common.noValidFields'));
-    validateKey(changes);
+    validateKey(changes, req);
 
     await permission.update(changes);
     // Si cambió la key de un permiso asignado, los roles la ven de inmediato
@@ -77,7 +77,7 @@ exports.delete = async (req, res, next) => {
     // También borra sus filas de role_permission; se recargan los permisos en memoria
     await permission.destroy();
     await rbac.loadAccessControl();
-    res.status(200).json({ message: req.__('permissions.deleted', String(id)) });
+    res.status(200).json({ message: req.__('permissions.deleted', String(id)), data: null });
   } catch (err) {
     next(toHttpError(err, req));
   }

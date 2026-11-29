@@ -69,7 +69,11 @@ describe('API de Products (PostgreSQL con Sequelize)', () => {
     const response = await request(app).post('/api/products').set(users.admin).send({ price: 10 });
 
     expect(response.statusCode).toBe(400);
-    expect(response.body.message).toBe('Product.name cannot be null');
+    // El detalle de Sequelize viene en inglés: se responde el mensaje traducido de common.invalidData
+    expect(response.body.message).toBe('Datos inválidos');
+
+    const en = await request(app).post('/api/products').set(users.admin).set('Accept-Language', 'en').send({ price: 10 });
+    expect(en.body).toEqual({ message: 'Invalid data', data: null });
   });
 
   it('PUT /api/products/:id actualiza y responde 200', async () => {
@@ -103,6 +107,8 @@ describe('API de Products (PostgreSQL con Sequelize)', () => {
 
     expect(response.statusCode).toBe(200);
     expect(instancia.destroy).toHaveBeenCalled();
+    // Formato uniforme { message, data } también al eliminar
+    expect(response.body).toEqual({ message: 'Producto con ID 1 eliminado exitosamente', data: null });
   });
 
   it('DELETE /api/products/:id responde 404 si no existe', async () => {

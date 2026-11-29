@@ -78,6 +78,14 @@ describe('API de Permissions (como admin, PostgreSQL con Sequelize)', () => {
 
     expect(response.statusCode).toBe(400);
     expect(Permission.create).not.toHaveBeenCalled();
+    expect(response.body.message).toBe('La key debe seguir el formato recurso:acción:alcance (por ejemplo, orders:read:own)');
+
+    const en = await request(protectedApp)
+      .post('/api/permissions')
+      .set(users.admin)
+      .set('Accept-Language', 'en')
+      .send({ key: 'users.read' });
+    expect(en.body.message).toBe('The key must follow the resource:action:possession format (for example, orders:read:own)');
   });
 
   it('POST /api/permissions sin key responde 400', async () => {

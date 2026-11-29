@@ -58,7 +58,7 @@ exports.delete = async (req, res, next) => {
     const id = parseId(req.params.id, req);
     const product = await productService.deleteProduct(id);
     if (!product) throw createError(404, req.__('products.notFound'));
-    res.status(200).json({ message: req.__('products.deleted', String(id)) });
+    res.status(200).json({ message: req.__('products.deleted', String(id)), data: null });
   } catch (err) {
     next(toHttpError(err, req));
   }
