@@ -111,20 +111,31 @@ describe('GET /api/orders/:id', () => {
 });
 
 describe('POST /api/orders', () => {
-  it('create:any: user puede crear su propia orden y responde 201', async () => {
-    const nuevaOrden = { customerId: customerOfUser._id, salesPersonId: 1, paymentMethod: 'CARD' };
+  const nuevaOrden = { customerId: customerOfUser._id, salesPersonId: 1, paymentMethod: 'CARD' };
+
+  it('create:any: sales puede crear una orden y responde 201', async () => {
+    jest.spyOn(Customer, 'exists').mockResolvedValue({ _id: customerOfUser._id });
     jest.spyOn(Order, 'create').mockResolvedValue({ _id: 'o000000000000000000000c1', ...nuevaOrden });
 
-    const response = await request(protectedApp).post('/api/orders').set(users.user).send(nuevaOrden);
+    const response = await request(protectedApp).post('/api/orders').set(users.sales).send(nuevaOrden);
 
     expect(response.statusCode).toBe(201);
     expect(response.body.data.paymentMethod).toBe('CARD');
   });
+
+  it('un cliente (user) no puede crear órdenes por la API: responde 403 sin tocar la base de datos', async () => {
+    const createSpy = jest.spyOn(Order, 'create');
+
+    const response = await request(protectedApp).post('/api/orders').set(users.user).send(nuevaOrden);
+
+    expect(response.statusCode).toBe(403);
+    expect(createSpy).not.toHaveBeenCalled();
+  });
 });
 
 describe('PUT /api/orders/:id', () => {
-  it('own: permite actualizar una orden propia', async () => {
-    jest.spyOn(Order, 'findById').mockReturnValue(mockLean(orderOfUser));
+  it('own: permite actualizar el método de pago de una orden propia que sigue PENDING', async () => {
+    jest.spyOn(Order, 'findById').mockReturnValue(mockLean({ ...orderOfUser, status: 'PENDING' }));
     jest.spyOn(Customer, 'findById').mockReturnValue(mockLean(customerOfUser));
     jest.spyOn(Order, 'findByIdAndUpdate').mockReturnValue(mockLean({ ...orderOfUser, paymentMethod: 'CASH' }));
 
@@ -251,7 +262,7 @@ describe('ID mal formado con alcance own', () => {
 
 describe('PUT /api/orders/:id no cambia al dueño', () => {
   it('own: customerId en el body se ignora y la orden sigue siendo del mismo cliente', async () => {
-    jest.spyOn(Order, 'findById').mockReturnValue(mockLean(orderOfUser));
+    jest.spyOn(Order, 'findById').mockReturnValue(mockLean({ ...orderOfUser, status: 'PENDING' }));
     jest.spyOn(Customer, 'findById').mockReturnValue(mockLean(customerOfUser));
     const updateSpy = jest.spyOn(Order, 'findByIdAndUpdate').mockReturnValue(mockLean({ ...orderOfUser, paymentMethod: 'CASH' }));
 
@@ -266,40 +277,155 @@ describe('PUT /api/orders/:id no cambia al dueño', () => {
 });
 
 describe('Inventario y estado de pedidos por la API', () => {
-  it('POST fuerza inventoryState NONE: un cliente no puede fingir una reserva para luego liberarla', async () => {
+  const pendiente = { ...orderOfUser, status: 'PENDING' };
+
+  function asOwner(order = pendiente) {
+    jest.spyOn(Order, 'findById').mockReturnValue(mockLean(order));
+    jest.spyOn(Customer, 'findById').mockReturnValue(mockLean(customerOfUser));
+  }
+
+  it('POST fuerza inventoryState NONE y descarta el historial y los totales calculados que mande el cliente', async () => {
+    jest.spyOn(Customer, 'exists').mockResolvedValue({ _id: customerOfUser._id });
     const createSpy = jest.spyOn(Order, 'create').mockResolvedValue({ _id: 'o000000000000000000000c2' });
 
-    const response = await request(protectedApp).post('/api/orders').set(users.user)
-      .send({ customerId: customerOfUser._id, inventoryState: 'RESERVED', items: [{ productId: 1, variantId: 1, quantity: 99, unitPrice: 1 }] });
+    const response = await request(protectedApp).post('/api/orders').set(users.sales).send({
+      customerId: customerOfUser._id,
+      inventoryState: 'RESERVED',
+      statusHistory: [{ status: 'DELIVERED', changedById: 999 }],
+      totals: { shipping: 150, discount: 10, subtotal: 1, total: 1 },
+      items: [{ productId: 1, variantId: 1, quantity: 99, unitPrice: 1 }]
+    });
 
     expect(response.statusCode).toBe(201);
-    expect(createSpy).toHaveBeenCalledWith(expect.objectContaining({ inventoryState: 'NONE' }));
+    const data = createSpy.mock.calls[0][0];
+    expect(data.inventoryState).toBe('NONE');
+    expect(data.totals).toEqual({ shipping: 150, discount: 10 }); // subtotal y total los calcula el modelo
+    expect(data.statusHistory).toEqual([{ status: 'PENDING', changedById: 2, note: 'Orden creada por la API' }]);
   });
 
-  it('PUT con status pasa por orderService (libera/descuenta inventario) y no por findByIdAndUpdate', async () => {
-    jest.spyOn(Order, 'findById').mockReturnValue(mockLean(orderOfUser));
-    jest.spyOn(Customer, 'findById').mockReturnValue(mockLean(customerOfUser));
-    const statusSpy = jest.spyOn(orderService, 'appendStatusChange').mockResolvedValue({});
-    const updateSpy = jest.spyOn(Order, 'findByIdAndUpdate');
+  it('POST con un customerId inexistente responde 400 y no crea la orden', async () => {
+    jest.spyOn(Customer, 'exists').mockResolvedValue(null);
+    const createSpy = jest.spyOn(Order, 'create');
 
-    const response = await request(protectedApp).put(`/api/orders/${orderOfUser._id}`).set(users.user)
-      .send({ status: 'CANCELLED' });
-
-    expect(response.statusCode).toBe(200);
-    expect(statusSpy).toHaveBeenCalledWith(orderOfUser._id, { status: 'CANCELLED', changedById: 10 });
-    expect(updateSpy).not.toHaveBeenCalled();
-  });
-
-  it('PUT con un status inválido responde 400 sin tocar el pedido', async () => {
-    jest.spyOn(Order, 'findById').mockReturnValue(mockLean(orderOfUser));
-    jest.spyOn(Customer, 'findById').mockReturnValue(mockLean(customerOfUser));
-    const statusSpy = jest.spyOn(orderService, 'appendStatusChange');
-
-    const response = await request(protectedApp).put(`/api/orders/${orderOfUser._id}`).set(users.user)
-      .send({ status: 'REGALADO' });
+    const response = await request(protectedApp).post('/api/orders').set(users.sales)
+      .send({ customerId: '65b0000000000000000000ff', paymentMethod: 'CARD' });
 
     expect(response.statusCode).toBe(400);
-    expect(statusSpy).not.toHaveBeenCalled();
+    expect(createSpy).not.toHaveBeenCalled();
+  });
+
+  it('POST con un status inválido responde 400', async () => {
+    const createSpy = jest.spyOn(Order, 'create');
+
+    const response = await request(protectedApp).post('/api/orders').set(users.sales)
+      .send({ customerId: customerOfUser._id, status: 'REGALADO' });
+
+    expect(response.statusCode).toBe(400);
+    expect(createSpy).not.toHaveBeenCalled();
+  });
+
+  describe('PUT como cliente (alcance own)', () => {
+    it('puede cancelar su orden PENDING: el estado pasa por orderService y no por findByIdAndUpdate', async () => {
+      asOwner();
+      const statusSpy = jest.spyOn(orderService, 'appendStatusChange').mockResolvedValue({});
+      const updateSpy = jest.spyOn(Order, 'findByIdAndUpdate');
+
+      const response = await request(protectedApp).put(`/api/orders/${orderOfUser._id}`).set(users.user)
+        .send({ status: 'CANCELLED' });
+
+      expect(response.statusCode).toBe(200);
+      expect(statusSpy).toHaveBeenCalledWith(orderOfUser._id, { status: 'CANCELLED', changedById: 10 });
+      expect(updateSpy).not.toHaveBeenCalled();
+    });
+
+    it.each(['PAID', 'SHIPPED', 'DELIVERED', 'PENDING'])('no puede ponerse el estado %s: 403', async (status) => {
+      asOwner();
+      const statusSpy = jest.spyOn(orderService, 'appendStatusChange');
+
+      const response = await request(protectedApp).put(`/api/orders/${orderOfUser._id}`).set(users.user).send({ status });
+
+      expect(response.statusCode).toBe(403);
+      expect(statusSpy).not.toHaveBeenCalled();
+    });
+
+    it.each(['PAID', 'SHIPPED', 'DELIVERED', 'CANCELLED'])('no puede tocar una orden que ya está %s: 403', async (status) => {
+      asOwner({ ...orderOfUser, status });
+      const statusSpy = jest.spyOn(orderService, 'appendStatusChange');
+      const updateSpy = jest.spyOn(Order, 'findByIdAndUpdate');
+
+      const response = await request(protectedApp).put(`/api/orders/${orderOfUser._id}`).set(users.user)
+        .send({ paymentMethod: 'CASH' });
+
+      expect(response.statusCode).toBe(403);
+      expect(statusSpy).not.toHaveBeenCalled();
+      expect(updateSpy).not.toHaveBeenCalled();
+    });
+
+    it('items, totals y salesPersonId se ignoran: sin otros campos válidos responde 400 y no escribe nada', async () => {
+      asOwner();
+      const updateSpy = jest.spyOn(Order, 'findByIdAndUpdate');
+
+      const response = await request(protectedApp).put(`/api/orders/${orderOfUser._id}`).set(users.user).send({
+        items: [{ productId: 1, quantity: 1, unitPrice: 0 }],
+        totals: { subtotal: 0, total: 0 },
+        salesPersonId: 1,
+        inventoryState: 'RESERVED'
+      });
+
+      expect(response.statusCode).toBe(400);
+      expect(updateSpy).not.toHaveBeenCalled();
+    });
+
+    it('mezclar un campo válido con precios solo aplica el campo válido', async () => {
+      asOwner();
+      const updateSpy = jest.spyOn(Order, 'findByIdAndUpdate').mockReturnValue(mockLean({ ...pendiente, paymentMethod: 'CASH' }));
+
+      const response = await request(protectedApp).put(`/api/orders/${orderOfUser._id}`).set(users.user)
+        .send({ paymentMethod: 'CASH', totals: { total: 0 }, items: [] });
+
+      expect(response.statusCode).toBe(200);
+      expect(updateSpy.mock.calls[0][1]).toEqual({ paymentMethod: 'CASH' });
+    });
+
+    it('un status inválido responde 400', async () => {
+      asOwner();
+      const response = await request(protectedApp).put(`/api/orders/${orderOfUser._id}`).set(users.user)
+        .send({ status: 'REGALADO' });
+      expect(response.statusCode).toBe(400);
+    });
+  });
+
+  describe('PUT como personal (alcance any)', () => {
+    it('sales puede pasar la orden a PAID: el estado pasa por orderService', async () => {
+      jest.spyOn(Order, 'findById').mockReturnValue(mockLean({ ...pendiente, status: 'PAID' }));
+      const statusSpy = jest.spyOn(orderService, 'appendStatusChange').mockResolvedValue({});
+
+      const response = await request(protectedApp).put(`/api/orders/${orderOfUser._id}`).set(users.sales)
+        .send({ status: 'PAID' });
+
+      expect(response.statusCode).toBe(200);
+      expect(statusSpy).toHaveBeenCalledWith(orderOfUser._id, { status: 'PAID', changedById: 2 });
+    });
+
+    it('items y totals no se pueden editar ni con rol de personal', async () => {
+      const updateSpy = jest.spyOn(Order, 'findByIdAndUpdate');
+
+      const response = await request(protectedApp).put(`/api/orders/${orderOfUser._id}`).set(users.admin)
+        .send({ items: [{ productId: 1, quantity: 1, unitPrice: 0 }], totals: { total: 0 } });
+
+      expect(response.statusCode).toBe(400);
+      expect(updateSpy).not.toHaveBeenCalled();
+    });
+
+    it('un status inválido responde 400 sin tocar el pedido', async () => {
+      const statusSpy = jest.spyOn(orderService, 'appendStatusChange');
+
+      const response = await request(protectedApp).put(`/api/orders/${orderOfUser._id}`).set(users.admin)
+        .send({ status: 'REGALADO' });
+
+      expect(response.statusCode).toBe(400);
+      expect(statusSpy).not.toHaveBeenCalled();
+    });
   });
 
   it('DELETE devuelve al inventario las unidades que el pedido tenía apartadas', async () => {
