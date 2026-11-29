@@ -759,6 +759,18 @@ Usuarios de demostración creados por `npm run seed` (las contraseñas están en
 | `sales` | `sales@stride.co` | `Ventas-Demo-2026!` | Consultar el catálogo, operar clientes y órdenes; **no** puede borrar productos (403) |
 | `user` | `user@stride.co` | `Cliente-Demo-2026!` | Consultar el catálogo y **solo sus propias** órdenes y datos de cliente |
 
+Qué usuario usar para probar cada funcionalidad SSR (tienda en `/`, panel en `/admin`). Los permisos salen de la misma matriz RBAC que usa la API, así que el panel solo muestra las secciones y botones que cada usuario puede usar:
+
+| ID | Funcionalidad | Usuario de demostración | Qué comprobar |
+|---|---|---|---|
+| F1 | Inicio y cierre de sesión | Cualquiera de los tres | `/login` con credenciales incorrectas vuelve a mostrar el formulario con el error; con las correctas regresa a la página pedida |
+| F2–F4 | Inicio, catálogo, detalle y bolsa | Sin sesión | Búsqueda, filtro por categoría y paginación en la URL; la bolsa vive en una cookie |
+| F5–F6 | Checkout y mis pedidos | `user@stride.co` | Pagar la bolsa y ver solo los pedidos propios; el pedido de otro cliente responde 403 |
+| F7 | Dashboard | `admin@stride.co` o `sales@stride.co` | `user@stride.co` recibe 403 en `/admin` |
+| F8–F9 | Productos y variantes | `admin@stride.co` | Crear y editar; con `sales@stride.co` solo se ve el listado y `/admin/products/new` responde 403 |
+| F10–F12 | Inventario, pedidos y clientes | `admin@stride.co` o `sales@stride.co` | Ajustar existencias (reservado no puede pasar del stock: 400), cambiar el estado de un pedido |
+| F13–F14 | Usuarios y roles | `admin@stride.co` | `sales@stride.co` no ve estas secciones y recibe 403 si abre la URL directamente |
+
 Ejemplo de uso (el plan gratuito duerme sin tráfico: la primera petición puede tardar cerca de un minuto, por eso conviene empezar por `/health`):
 
 ```bash
