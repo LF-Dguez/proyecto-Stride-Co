@@ -382,13 +382,16 @@ exports.variantsUpdate = async (req, res, next) => {
 
 // ---------- F10: inventario ----------
 
-exports.inventoryList = async (req, res, next) => {
-  try {
-    const rows = await inventoryService.listAll();
-    res.render('admin/inventory/list', {
-      title: req.__('admin.inventory.title'),
-      activeNav: 'inventory',
-      rows: rows.map((inv) => ({
+// Renderiza el listado de inventario. Con `failed` (un POST inválido) la fila de esa
+// variante conserva lo que el usuario escribió y muestra el error junto a cada campo,
+// y la respuesta lleva el código 400 (patrón PRG, sección 4.8).
+async function renderInventoryList(req, res, status, failed = null) {
+  const rows = await inventoryService.listAll();
+  res.status(status).render('admin/inventory/list', {
+    title: req.__('admin.inventory.title'),
+    activeNav: 'inventory',
+    rows: rows.map((inv) => {
+      const row = {
         variantId: inv.variant_id,
         sku: inv.variant ? inv.variant.sku : '—',
         productName: inv.variant && inv.variant.product ? inv.variant.product.name : '—',
@@ -396,9 +399,29 @@ exports.inventoryList = async (req, res, next) => {
         size: inv.variant ? inv.variant.size : '',
         stock: inv.stock,
         reserved: inv.reserved,
-        available: Math.max(0, inv.stock - inv.reserved)
-      }))
-    });
+        available: Math.max(0, inv.stock - inv.reserved),
+        errors: {}
+      };
+      if (failed && failed.variantId === inv.variant_id) {
+        row.stock = failed.values.stock;
+        row.reserved = failed.values.reserved;
+        row.errors = failed.errors;
+      }
+      return row;
+    }),
+    hasErrors: Boolean(failed)
+  });
+}
+
+// Existencias y reservadas: enteros >= 0 escritos como dígitos ("" o "1.5" no cuentan)
+function parseCount(raw) {
+  const text = typeof raw === 'string' ? raw.trim() : '';
+  return /^\d+$/.test(text) ? Number(text) : null;
+}
+
+exports.inventoryList = async (req, res, next) => {
+  try {
+    await renderInventoryList(req, res, 200);
   } catch (err) {
     next(err);
   }
@@ -407,17 +430,24 @@ exports.inventoryList = async (req, res, next) => {
 exports.inventoryUpdate = async (req, res, next) => {
   try {
     const variantId = Number(req.params.variantId);
-    const stock = Number(req.body.stock);
-    const reserved = Number(req.body.reserved);
-
     if (!Number.isInteger(variantId)) return next(createError(400, req.__('common.invalidId')));
-    if (!Number.isInteger(stock) || stock < 0 || !Number.isInteger(reserved) || reserved < 0) {
-      res.setFlash(req.__('admin.inventory.errors.invalidNumbers'), 'error');
-      return res.redirect('/admin/inventory');
-    }
-    if (reserved > stock) {
-      res.setFlash(req.__('admin.inventory.errors.reservedExceedsStock'), 'error');
-      return res.redirect('/admin/inventory');
+
+    const body = req.body || {};
+    const stock = parseCount(body.stock);
+    const reserved = parseCount(body.reserved);
+
+    // Regla de negocio del servidor: 0 <= reserved <= stock (sección 4.5, F10)
+    const errors = {};
+    if (stock === null) errors.stock = req.__('admin.inventory.errors.stockInvalid');
+    if (reserved === null) errors.reserved = req.__('admin.inventory.errors.reservedInvalid');
+    else if (stock !== null && reserved > stock) errors.reserved = req.__('admin.inventory.errors.reservedExceedsStock');
+
+    if (Object.keys(errors).length) {
+      const values = {
+        stock: typeof body.stock === 'string' ? body.stock : '',
+        reserved: typeof body.reserved === 'string' ? body.reserved : ''
+      };
+      return await renderInventoryList(req, res, 400, { variantId, values, errors });
     }
 
     const updated = await inventoryService.adjust(variantId, { stock, reserved });
