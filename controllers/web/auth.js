@@ -2,9 +2,10 @@ const { verifyCredentials } = require('../../services/auth.service');
 const { signToken } = require('../../services/token');
 
 // Solo se acepta una ruta interna como destino tras el login ("/algo"); nunca
-// "//host" o una URL absoluta, que redirigiría fuera del sitio (open redirect).
+// "//host", "/\\host" (los navegadores lo tratan como "//host") o una URL absoluta,
+// que redirigirían fuera del sitio (open redirect).
 function safeNext(value) {
-  return typeof value === 'string' && /^\/(?!\/)/.test(value) ? value : '/';
+  return typeof value === 'string' && /^\/(?![/\\])/.test(value) ? value : '/';
 }
 
 function renderForm(req, res, status, { next, email, error }) {

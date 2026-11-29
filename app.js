@@ -97,9 +97,14 @@ app.use((err, req, res, next) => {
   if (status === 401) {
     return res.redirect(`/login?next=${encodeURIComponent(req.originalUrl)}`);
   }
-  const template = [403, 404].includes(status) ? `errors/${status}` : 'errors/500';
+  // 400 (por ejemplo, un id mal formado) tiene su propia página: no se muestra "500"
+  // en una respuesta 400. Cada página de error lleva su <title> y <meta description>.
+  const page = [400, 403, 404].includes(status) ? status : 500;
   res.status(status);
-  res.render(template);
+  res.render(`errors/${page}`, {
+    title: `${req.__(`webErrors.${page}.title`)} · Stride-Co`,
+    description: req.__(`webErrors.${page}.message`)
+  });
 });
 
 module.exports = app;

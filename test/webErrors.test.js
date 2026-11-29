@@ -24,6 +24,12 @@ describe('errores de vistas web (sección 4.2 del PDF)', () => {
     expect(res.text).toContain('stride.css');
   });
 
+  it('la página de error trae su propio <title> y <meta description>', async () => {
+    const res = await request(app).get('/no-existe').set('Accept-Language', 'es');
+    expect(res.text).toMatch(/<title>Página no encontrada · Stride-Co<\/title>/);
+    expect(res.text).toContain('<meta name="description" content="La página que buscas no existe o fue movida.">');
+  });
+
   it('no muestra el stack del error al usuario', async () => {
     const res = await request(app).get('/no-existe');
     expect(res.text).not.toContain('at Object');

@@ -67,6 +67,16 @@ describe('F10: listado de inventario', () => {
     expect(res.text).toContain('>8<');
   });
 
+  it('la página del panel trae su propio <meta description> y se traduce al inglés', async () => {
+    Inventory.findAll.mockResolvedValue([fakeInventoryRow()]);
+    const agent = await loginAgent('admin');
+    const es = await agent.get('/admin/inventory');
+    const en = await agent.get('/admin/inventory?lang=en');
+    expect(es.text).toContain('<meta name="description" content="Inventario · Panel administrativo de Stride-Co">');
+    expect(en.text).toContain('<html lang="en">');
+    expect(en.text).toContain('Stride-Co admin panel');
+  });
+
   it('USER (cliente) no puede ver el inventario (403)', async () => {
     const agent = await loginAgent('user');
     const res = await agent.get('/admin/inventory');
@@ -147,6 +157,14 @@ describe('F10: ajustar existencias y reservadas', () => {
     expect(first.text).toContain('Inventario actualizado');
     const second = await agent.get('/admin/inventory');
     expect(second.text).not.toContain('Inventario actualizado');
+  });
+
+  it('un id de variante mal formado responde 400 con la página de solicitud inválida, no la de 500', async () => {
+    const agent = await loginAgent('admin');
+    const res = await agent.post('/admin/inventory/abc').send({ stock: '1', reserved: '0' });
+    expect(res.statusCode).toBe(400);
+    expect(res.text).toContain('Solicitud inválida');
+    expect(res.text).not.toContain('>500<');
   });
 
   it('id de variante inexistente responde 404', async () => {

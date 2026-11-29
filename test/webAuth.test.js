@@ -119,6 +119,14 @@ describe('F1: formulario de inicio de sesión', () => {
     expect(res.headers.location).toBe('/');
   });
 
+  it('POST /login ignora un next con barra invertida ("/\\evil.com"), que el navegador trata como externo', async () => {
+    const user = await seedUser('admin');
+    User.findOne.mockResolvedValue(user);
+    const res = await request(app).post('/login').send({ email: user.email, password: 'Secret123', next: '/\\evil.com' });
+    expect(res.statusCode).toBe(302);
+    expect(res.headers.location).toBe('/');
+  });
+
   it('el formulario se traduce en es y en', async () => {
     const es = await request(app).get('/login').set('Accept-Language', 'es');
     const en = await request(app).get('/login?lang=en');

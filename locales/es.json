@@ -136,6 +136,9 @@
     },
 
     "admin": {
+        "meta": {
+            "description": "Panel administrativo de Stride-Co"
+        },
         "nav": {
             "dashboard": "Panel",
             "products": "Productos",
@@ -360,6 +363,10 @@
     },
 
     "webErrors": {
+        "400": {
+            "title": "Solicitud inválida",
+            "message": "La dirección o los datos enviados no son válidos."
+        },
         "404": {
             "title": "Página no encontrada",
             "message": "La página que buscas no existe o fue movida."
