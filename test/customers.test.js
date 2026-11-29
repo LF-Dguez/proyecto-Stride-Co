@@ -145,6 +145,7 @@ describe('DELETE /api/customers/:id', () => {
     const response = await request(protectedApp).delete(`/api/customers/${customerOfUser._id}`).set(users.admin);
 
     expect(response.statusCode).toBe(200);
+    expect(response.body.data).toBeNull();
   });
 
   it('sales no tiene permiso de eliminar: responde 403', async () => {

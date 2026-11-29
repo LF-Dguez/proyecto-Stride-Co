@@ -68,7 +68,7 @@ exports.delete = async (req, res, next) => {
   try {
     const customer = await Customer.findByIdAndDelete(req.params.id).lean();
     if (!customer) return next(createError(404, req.__('customers.notFound')));
-    res.status(200).json({ message: req.__('customers.deleted', req.params.id) });
+    res.status(200).json({ message: req.__('customers.deleted', req.params.id), data: null });
   } catch (err) {
     next(toHttpError(err, req));
   }

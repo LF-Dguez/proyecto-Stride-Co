@@ -107,7 +107,7 @@ exports.delete = async (req, res, next) => {
     if (!user) throw createError(404, req.__('users.notFound'));
 
     await user.destroy();
-    res.status(200).json({ message: req.__('users.deleted', String(id)) });
+    res.status(200).json({ message: req.__('users.deleted', String(id)), data: null });
   } catch (err) {
     handleError(err, req, next);
   }

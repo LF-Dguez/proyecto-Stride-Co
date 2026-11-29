@@ -77,7 +77,7 @@ exports.delete = async (req, res, next) => {
     // También borra sus filas de role_permission; se recargan los permisos en memoria
     await permission.destroy();
     await rbac.loadAccessControl();
-    res.status(200).json({ message: req.__('permissions.deleted', String(id)) });
+    res.status(200).json({ message: req.__('permissions.deleted', String(id)), data: null });
   } catch (err) {
     next(toHttpError(err, req));
   }
