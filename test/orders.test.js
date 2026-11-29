@@ -3,6 +3,7 @@ const app = require('../app');
 const ordersRouter = require('../routes/api/orders');
 const Order = require('../models/mongo/Order');
 const Customer = require('../models/mongo/Customer');
+const orderService = require('../services/order.service');
 const { buildApp, users } = require('./helpers/rbacApp');
 
 // Orders está protegido con RBAC y alcance real de propiedad (issue #51):
@@ -261,5 +262,54 @@ describe('PUT /api/orders/:id no cambia al dueño', () => {
 
     expect(response.statusCode).toBe(200);
     expect(updateSpy.mock.calls[0][1]).toEqual({ paymentMethod: 'CASH' });
+  });
+});
+
+describe('Inventario y estado de pedidos por la API', () => {
+  it('POST fuerza inventoryState NONE: un cliente no puede fingir una reserva para luego liberarla', async () => {
+    const createSpy = jest.spyOn(Order, 'create').mockResolvedValue({ _id: 'o000000000000000000000c2' });
+
+    const response = await request(protectedApp).post('/api/orders').set(users.user)
+      .send({ customerId: customerOfUser._id, inventoryState: 'RESERVED', items: [{ productId: 1, variantId: 1, quantity: 99, unitPrice: 1 }] });
+
+    expect(response.statusCode).toBe(201);
+    expect(createSpy).toHaveBeenCalledWith(expect.objectContaining({ inventoryState: 'NONE' }));
+  });
+
+  it('PUT con status pasa por orderService (libera/descuenta inventario) y no por findByIdAndUpdate', async () => {
+    jest.spyOn(Order, 'findById').mockReturnValue(mockLean(orderOfUser));
+    jest.spyOn(Customer, 'findById').mockReturnValue(mockLean(customerOfUser));
+    const statusSpy = jest.spyOn(orderService, 'appendStatusChange').mockResolvedValue({});
+    const updateSpy = jest.spyOn(Order, 'findByIdAndUpdate');
+
+    const response = await request(protectedApp).put(`/api/orders/${orderOfUser._id}`).set(users.user)
+      .send({ status: 'CANCELLED' });
+
+    expect(response.statusCode).toBe(200);
+    expect(statusSpy).toHaveBeenCalledWith(orderOfUser._id, { status: 'CANCELLED', changedById: 10 });
+    expect(updateSpy).not.toHaveBeenCalled();
+  });
+
+  it('PUT con un status inválido responde 400 sin tocar el pedido', async () => {
+    jest.spyOn(Order, 'findById').mockReturnValue(mockLean(orderOfUser));
+    jest.spyOn(Customer, 'findById').mockReturnValue(mockLean(customerOfUser));
+    const statusSpy = jest.spyOn(orderService, 'appendStatusChange');
+
+    const response = await request(protectedApp).put(`/api/orders/${orderOfUser._id}`).set(users.user)
+      .send({ status: 'REGALADO' });
+
+    expect(response.statusCode).toBe(400);
+    expect(statusSpy).not.toHaveBeenCalled();
+  });
+
+  it('DELETE devuelve al inventario las unidades que el pedido tenía apartadas', async () => {
+    const reservado = { ...orderOfUser, inventoryState: 'RESERVED', items: [{ productId: 10, variantId: 7, quantity: 2, unitPrice: 5 }] };
+    jest.spyOn(Order, 'findByIdAndDelete').mockReturnValue(mockLean(reservado));
+    const releaseSpy = jest.spyOn(orderService, 'releaseOrderInventory').mockResolvedValue();
+
+    const response = await request(protectedApp).delete(`/api/orders/${orderOfUser._id}`).set(users.admin);
+
+    expect(response.statusCode).toBe(200);
+    expect(releaseSpy).toHaveBeenCalledWith(reservado);
   });
 });

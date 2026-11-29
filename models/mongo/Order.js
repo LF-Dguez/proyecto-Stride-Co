@@ -3,6 +3,9 @@ const mongoose = require('mongoose');
 // Producto comprado: se guarda el precio del momento de la compra
 const itemSchema = new mongoose.Schema({
   productId: { type: Number, required: true, min: 1 }, // id del producto en PostgreSQL
+  // Variante comprada (PostgreSQL): con ella se libera o descuenta el inventario correcto.
+  // Es opcional porque los pedidos anteriores solo guardan productId.
+  variantId: { type: Number, min: 1 },
   quantity: {
     type: Number,
     required: true,
@@ -35,6 +38,10 @@ const orderSchema = new mongoose.Schema({
   customerId: { type: mongoose.Schema.Types.ObjectId, ref: 'Customer', required: true },
   salesPersonId: Number, // id del vendedor (usuario en PostgreSQL)
   status: { type: String, enum: ORDER_STATUSES, default: 'PENDING' },
+  // Qué hace este pedido con el inventario: NONE (no ha apartado nada, p. ej. los creados por
+  // la API o anteriores a este campo), RESERVED (unidades apartadas, reserved) o CONSUMED
+  // (ya salió del almacén, stock descontado). Solo lo cambia el servidor: ver services/order.service.js.
+  inventoryState: { type: String, enum: ['NONE', 'RESERVED', 'CONSUMED'], default: 'NONE' },
   paymentMethod: { type: String, enum: ['CARD', 'CASH', 'TRANSFER'] },
   shippingAddress: shippingAddressSchema,
   items: [itemSchema],

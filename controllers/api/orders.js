@@ -1,6 +1,7 @@
 const createError = require('http-errors');
 const { Order } = require('../../models/mongo');
 const { orderListFilter } = require('../../services/ownership');
+const orderService = require('../../services/order.service');
 
 // Mongoose rechaza un id mal formado o datos que no pasan el schema; se traducen
 // a errores HTTP en vez de dejarlos caer como 500.
@@ -46,7 +47,9 @@ exports.getById = async (req, res, next) => {
 
 exports.create = async (req, res, next) => {
   try {
-    const order = await Order.create(req.body);
+    // inventoryState lo fija solo el servidor (checkout): un pedido creado por la API no aparta
+    // nada, así que nunca debe poder liberar ni descontar unidades que no reservó.
+    const order = await Order.create({ ...req.body, inventoryState: 'NONE' });
     res.status(201).json({ message: req.__('orders.created'), data: order });
   } catch (err) {
     next(toHttpError(err, req));
@@ -57,7 +60,19 @@ exports.update = async (req, res, next) => {
   try {
     const changes = pickFields(req.body);
     if (Object.keys(changes).length === 0) return next(createError(400, req.__('common.noValidFields')));
-    const order = await Order.findByIdAndUpdate(req.params.id, changes, { new: true, runValidators: true }).lean();
+
+    // El estado pasa por orderService para que el inventario apartado se libere o descuente
+    // igual que desde el panel; el resto de campos se actualizan como antes.
+    const { status, ...rest } = changes;
+    if (status !== undefined) {
+      if (!orderService.STATUSES.includes(status)) throw createError(400, req.__('common.invalidData'));
+      const changed = await orderService.appendStatusChange(req.params.id, { status, changedById: req.user.id });
+      if (!changed) return next(createError(404, req.__('orders.notFound')));
+    }
+
+    const order = Object.keys(rest).length > 0
+      ? await Order.findByIdAndUpdate(req.params.id, rest, { new: true, runValidators: true }).lean()
+      : await Order.findById(req.params.id).lean();
     if (!order) return next(createError(404, req.__('orders.notFound')));
     res.status(200).json({ message: req.__('orders.updated', req.params.id), data: order });
   } catch (err) {
@@ -69,6 +84,8 @@ exports.delete = async (req, res, next) => {
   try {
     const order = await Order.findByIdAndDelete(req.params.id).lean();
     if (!order) return next(createError(404, req.__('orders.notFound')));
+    // Si el pedido tenía unidades apartadas, vuelven al inventario
+    await orderService.releaseOrderInventory(order);
     res.status(200).json({ message: req.__('orders.deleted', req.params.id) });
   } catch (err) {
     next(toHttpError(err, req));
