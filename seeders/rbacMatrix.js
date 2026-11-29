@@ -23,7 +23,9 @@ const ROLE_PERMISSIONS = {
   user: [
     'products:read:any', 'variants:read:any',
     'customers:read:own', 'customers:update:own',
-    'orders:create:any', 'orders:read:own', 'orders:update:own'
+    // Los pedidos del cliente se crean solo por el checkout (orders:create:own); la API de
+    // órdenes (orders:create:any) es para el personal, que no debe aceptar precios del cliente.
+    'orders:create:own', 'orders:read:own', 'orders:update:own'
   ]
 };
 

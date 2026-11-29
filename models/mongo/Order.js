@@ -60,6 +60,10 @@ const orderSchema = new mongoose.Schema({
 orderSchema.pre('validate', function () {
   this.totals.subtotal = this.items.reduce((sum, item) => sum + item.quantity * item.unitPrice, 0);
   this.totals.total = this.totals.subtotal + this.totals.shipping - this.totals.discount;
+  // Un descuento mayor que el subtotal más el envío dejaría un total negativo
+  if (this.totals.discount > this.totals.subtotal + this.totals.shipping) {
+    this.invalidate('totals.discount', 'El descuento no puede ser mayor que el subtotal más el envío', this.totals.discount);
+  }
 });
 
 module.exports = mongoose.model('Order', orderSchema);

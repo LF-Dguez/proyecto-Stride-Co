@@ -283,8 +283,8 @@ Tabla de todos los endpoints de la API (`/api/...`), con el permiso RBAC que exi
 | `DELETE` | `/api/customers/:id` | `customers:delete:any` | admin | Elimina un cliente |
 | `GET` | `/api/orders` | `orders:read:own` | admin, sales, user (solo propios) | Lista las órdenes con los datos de su cliente |
 | `GET` | `/api/orders/:id` | `orders:read:own` | admin, sales, user (solo propios) | Obtiene una orden con los datos de su cliente |
-| `POST` | `/api/orders` | `orders:create:any` | admin, sales, user | Crea una orden |
-| `PUT` | `/api/orders/:id` | `orders:update:own` | admin, sales, user (solo propios) | Actualiza una orden |
+| `POST` | `/api/orders` | `orders:create:any` | admin, sales | Crea una orden (personal; el cliente compra por el checkout) |
+| `PUT` | `/api/orders/:id` | `orders:update:own` | admin, sales, user (solo propios) | Actualiza estado, método de pago o vendedor de una orden (el cliente solo puede cancelarla o cambiar el método de pago mientras esté `PENDING`) |
 | `DELETE` | `/api/orders/:id` | `orders:delete:any` | admin | Elimina una orden |
 
 Códigos de respuesta correcta: `200` en consultas, actualizaciones y eliminaciones, y `201` al crear.
@@ -304,6 +304,7 @@ Notas:
 
 - `POST` y `PUT /api/roles` aceptan `permission_ids: [1, 2]` para asignar permisos al rol (tabla `role_permission`).
 - En `PUT /api/customers/:id` y `PUT /api/orders/:id` el dueño del registro (`userId` y `customerId`) no se puede cambiar.
+- Las órdenes no aceptan del cliente precios, totales, historial ni estado de inventario: `subtotal` y `total` los calcula el servidor a partir de los `items` (solo se aceptan `totals.shipping` y `totals.discount`), `statusHistory` lo escribe el servidor y `items` y `totals` no se pueden editar con `PUT`. Un cliente (`user`) crea sus pedidos por el checkout (`POST /checkout`), que toma los precios de la base de datos.
 
 Ejemplo:
 
@@ -506,7 +507,7 @@ Cada permiso sigue el formato `recurso:accion:alcance`, por ejemplo `orders:read
 | customers · read | any | any | own |
 | customers · update | any | any | own |
 | customers · delete | any | — | — |
-| orders · create | any | any | any |
+| orders · create | any | any | own |
 | orders · read | any | any | own |
 | orders · update | any | any | own |
 | orders · delete | any | — | — |
