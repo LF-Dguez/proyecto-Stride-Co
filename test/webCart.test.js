@@ -118,3 +118,16 @@ describe('F4: bolsa de compra', () => {
     expect(res.text).not.toContain('salt_key');
   });
 });
+
+describe('F4: idioma', () => {
+  it('la bolsa se muestra en español y en inglés', async () => {
+    const es = await request(app).get('/cart').set('Accept-Language', 'es');
+    const en = await request(app).get('/cart?lang=en');
+
+    expect(es.statusCode).toBe(200);
+    expect(en.statusCode).toBe(200);
+    expect(es.text).toContain('Tu bolsa está vacía.');
+    expect(en.text).toContain('Your bag is empty.');
+    expect(en.text).toContain('<html lang="en">');
+  });
+});

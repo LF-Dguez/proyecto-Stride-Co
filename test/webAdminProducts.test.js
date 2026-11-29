@@ -186,3 +186,18 @@ describe('F8: borrar producto (botón de bote de basura)', () => {
     expect(res.statusCode).toBe(403);
   });
 });
+
+describe('F8: idioma', () => {
+  it('el listado de productos se muestra en español y en inglés', async () => {
+    Product.findAndCountAll.mockResolvedValue({ rows: [fakeProduct()], count: 1 });
+    const agent = await loginAgent('admin');
+    const es = await agent.get('/admin/products').set('Accept-Language', 'es');
+    const en = await agent.get('/admin/products?lang=en');
+
+    expect(es.statusCode).toBe(200);
+    expect(en.statusCode).toBe(200);
+    expect(es.text).toContain('Nuevo producto');
+    expect(en.text).toContain('New product');
+    expect(en.text).toContain('Tenis Runner Pro');
+  });
+});

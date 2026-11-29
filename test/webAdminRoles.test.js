@@ -129,3 +129,17 @@ describe('F14: editar permisos de un rol', () => {
     expect(res.statusCode).toBe(403);
   });
 });
+
+describe('F14: idioma', () => {
+  it('el listado de roles se muestra en español y en inglés', async () => {
+    Role.findAll.mockResolvedValue([fakeRole()]);
+    const agent = await loginAgent('admin');
+    const es = await agent.get('/admin/roles').set('Accept-Language', 'es');
+    const en = await agent.get('/admin/roles?lang=en');
+
+    expect(es.statusCode).toBe(200);
+    expect(en.statusCode).toBe(200);
+    expect(es.text).toContain('Roles y permisos');
+    expect(en.text).toContain('Roles &amp; permissions');
+  });
+});

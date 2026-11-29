@@ -144,3 +144,17 @@ describe('F6: detalle de un pedido propio', () => {
     expect(res.text).not.toContain('salt_key');
   });
 });
+
+describe('F6: idioma', () => {
+  it('mis pedidos se muestra en español y en inglés', async () => {
+    Customer.findOne.mockReturnValue(chainable(null));
+    const agent = await loginAgent('user');
+    const es = await agent.get('/my/orders').set('Accept-Language', 'es');
+    const en = await agent.get('/my/orders?lang=en');
+
+    expect(es.statusCode).toBe(200);
+    expect(en.statusCode).toBe(200);
+    expect(es.text).toContain('Todavía no tienes pedidos.');
+    expect(en.text).toContain("You don't have any orders yet.");
+  });
+});

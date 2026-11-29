@@ -134,3 +134,28 @@ describe('F13: editar, activar/desactivar y datos seguros', () => {
     expect(res.text).not.toContain('salt_key');
   });
 });
+
+describe('F13: idioma y recurso inexistente', () => {
+  it('el listado de usuarios se muestra en español y en inglés', async () => {
+    User.findAll.mockResolvedValue([fakeUserRow()]);
+    const agent = await loginAgent('admin');
+    const es = await agent.get('/admin/users').set('Accept-Language', 'es');
+    const en = await agent.get('/admin/users?lang=en');
+
+    expect(es.statusCode).toBe(200);
+    expect(en.statusCode).toBe(200);
+    expect(es.text).toContain('Nuevo usuario');
+    expect(en.text).toContain('New user');
+  });
+
+  it('editar un usuario inexistente responde 404 con la página de error', async () => {
+    const agent = await loginAgent('admin');
+    // findByPk también lo usa authenticate para cargar la sesión: solo el id 999 no existe
+    User.findByPk.mockImplementation((id) => Promise.resolve(Number(id) === 999 ? null : agent.__sessionUser));
+    const res = await agent.get('/admin/users/999/edit');
+
+    expect(res.statusCode).toBe(404);
+    expect(res.headers['content-type']).toMatch(/text\/html/);
+    expect(res.text).toContain('Página no encontrada');
+  });
+});

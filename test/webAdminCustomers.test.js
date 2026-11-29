@@ -86,3 +86,20 @@ describe('F12: clientes', () => {
     expect(res.statusCode).toBe(404);
   });
 });
+
+describe('F12: idioma', () => {
+  it('el listado de clientes se muestra en español y en inglés', async () => {
+    Customer.find.mockReturnValue(mockLean([{ _id: 'c1', email: 'ana@stride.co', phone: '555', addresses: [] }]));
+    const agent = await loginAgent('admin');
+    const es = await agent.get('/admin/customers').set('Accept-Language', 'es');
+    const en = await agent.get('/admin/customers?lang=en');
+
+    expect(es.statusCode).toBe(200);
+    expect(en.statusCode).toBe(200);
+    expect(es.text).toContain('<html lang="es">');
+    expect(en.text).toContain('<html lang="en">');
+    expect(es.text).toContain('Clientes');
+    expect(en.text).toContain('Customers');
+    expect(en.text).toContain('ana@stride.co');
+  });
+});
