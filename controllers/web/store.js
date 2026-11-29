@@ -37,7 +37,9 @@ exports.home = async (req, res, next) => {
       title: req.__('store.home.titleLine1') + ' ' + req.__('store.home.titleLine2'),
       description: req.__('store.meta.description'),
       featured: cards,
-      featuredJson: JSON.stringify(cards)
+      // Va dentro de un <script> sin escapar (!=): "<" se escribe como \u003c para que
+      // un nombre de producto con "</script>" no pueda cerrar la etiqueta (salida segura)
+      featuredJson: JSON.stringify(cards).replace(/</g, '\\u003c')
     });
   } catch (err) {
     next(err);

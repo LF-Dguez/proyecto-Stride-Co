@@ -54,6 +54,18 @@ describe('F2: inicio y catálogo', () => {
     expect(embedded.map((p) => p.name)).toEqual(['Tenis Runner Pro', 'Tenis Trail X']);
   });
 
+  it('un nombre con "</script>" no puede cerrar la etiqueta del JSON embebido (salida segura)', async () => {
+    productService.listFeatured.mockResolvedValue([
+      product({ id: 1, name: 'Tenis </script><script>alert(1)</script>' }),
+      product({ id: 2 })
+    ]);
+    const res = await request(app).get('/');
+    const match = res.text.match(/<script type="application\/json" id="heroData">([^<]*)<\/script>/);
+    expect(match).not.toBeNull();
+    expect(res.text).not.toContain('<script>alert(1)');
+    expect(JSON.parse(match[1])[0].name).toBe('Tenis </script><script>alert(1)</script>');
+  });
+
   it('GET / con un solo destacado no incluye el script de rotación (nada que rotar)', async () => {
     const res = await request(app).get('/');
     expect(res.text).not.toContain('heroRotator.js');
